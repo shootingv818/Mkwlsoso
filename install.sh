@@ -112,9 +112,29 @@ for m in ("telethon", "playwright"):
 PY
 
 # ---- Chromium for the bridge engine ----------------------------------------
+OS_CHROME=""
 if [ "$SKIP_BROWSER" != "1" ]; then
   say "4) Chromium for Playwright (~450MB, needed for the bridge engine)"
-  python -m playwright install --with-deps chromium || warn "chromium install failed"
+  if python -m playwright install --with-deps chromium; then
+    echo "Playwright Chromium installed"
+  else
+    warn "Playwright could not download Chromium (geo-block or network)."
+    warn "Falling back to the operating system's Chromium."
+    if command -v apt-get >/dev/null 2>&1; then
+      $SUDO apt-get install -y -qq chromium 2>/dev/null \
+        || $SUDO apt-get install -y -qq chromium-browser 2>/dev/null || true
+    elif command -v dnf >/dev/null 2>&1; then
+      $SUDO dnf install -y -q chromium 2>/dev/null || true
+    elif command -v yum >/dev/null 2>&1; then
+      $SUDO yum install -y -q chromium 2>/dev/null || true
+    fi
+    OS_CHROME="$(command -v chromium || command -v chromium-browser || true)"
+    if [ -n "$OS_CHROME" ]; then
+      echo "using OS Chromium at $OS_CHROME"
+    else
+      warn "no OS Chromium found either - the bridge engine cannot start until a browser exists"
+    fi
+  fi
 else
   echo "4) Chromium - skipped (SKIP_BROWSER=1)"
 fi
@@ -155,6 +175,8 @@ done
 [ -n "$API_HASH" ]  && py_set_env API_HASH  "$API_HASH"  && echo "  set API_HASH"
 [ -n "$BOT_TOKEN" ] && py_set_env BOT_TOKEN "$BOT_TOKEN" && echo "  set BOT_TOKEN"
 [ -n "$OWNER_ID" ]  && py_set_env OWNER_ID  "$OWNER_ID"  && echo "  set OWNER_ID"
+# If Playwright's browser could not be downloaded, use the OS Chromium instead.
+[ -n "$OS_CHROME" ] && py_set_env MKWL_CHROME_PATH "$OS_CHROME" && echo "  set MKWL_CHROME_PATH=$OS_CHROME"
 
 # You said you do NOT want the Telegram log group -> keep it off.
 py_set_env MKWL_LOG_GROUP_ENABLED 0 && echo "  log group disabled"

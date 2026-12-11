@@ -190,13 +190,22 @@ class BrowserSession:
         await self.page.goto(url or config.EITAA_WEB_URL, wait_until="domcontentloaded")
 
     async def _launch(self) -> BrowserContext:
-        return await self._pw.chromium.launch_persistent_context(
+        # On hosts where Playwright's download CDN is geo-blocked, its bundled
+        # Chromium can never be fetched (the download returns HTTP 403 "not
+        # available in your location"). Setting MKWL_CHROME_PATH to an OS
+        # Chromium (e.g. /usr/bin/chromium) makes Playwright drive THAT binary
+        # instead. Left unset, behaviour is unchanged (Playwright's own browser).
+        opts = dict(
             user_data_dir=str(self.profile_dir),
             headless=not self.headed,
             args=_LAUNCH_ARGS,
             viewport={"width": 1280, "height": 850},
             locale="fa-IR",
         )
+        chrome_path = os.environ.get("MKWL_CHROME_PATH", "").strip()
+        if chrome_path:
+            opts["executable_path"] = chrome_path
+        return await self._pw.chromium.launch_persistent_context(**opts)
 
     async def _stop_playwright(self) -> None:
         """Stop the Playwright driver process. Missing this leaks a node process
