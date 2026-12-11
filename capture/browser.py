@@ -29,6 +29,10 @@ from config import config
 # driving a web app is therefore turned off.
 _LAUNCH_ARGS = [
     "--disable-blink-features=AutomationControlled",
+    # Required when the bot runs as root (the usual case on a VPS) or with a
+    # system Chrome/Chromium: without it the browser aborts immediately.
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
     "--no-first-run",
     "--no-default-browser-check",
     # GPU/graphics: nothing here renders for a human.
